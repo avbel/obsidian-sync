@@ -26,11 +26,15 @@ export class FileIndex {
 
 	async load(): Promise<void> {
 		const raw = await this.#storage.read(this.#key);
-		if (raw === undefined) {
-			this.#entries = new Map();
-		} else {
-			const parsed = JSON.parse(raw) as { entries: IndexEntry[] };
-			this.#entries = new Map(parsed.entries.map((entry) => [entry.path, entry]));
+		this.#entries = new Map();
+		if (raw !== undefined) {
+			// An empty index is recoverable: reconcile re-adopts files whose bytes match the server.
+			try {
+				const parsed = JSON.parse(raw) as { entries: IndexEntry[] };
+				this.#entries = new Map(parsed.entries.map((entry) => [entry.path, entry]));
+			} catch {
+				console.warn(`[obsidian-sync] ${this.#key} is unreadable; rebuilding it from the server`);
+			}
 		}
 		this.#loaded = true;
 	}

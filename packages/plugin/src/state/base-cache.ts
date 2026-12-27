@@ -20,10 +20,16 @@ export class BaseCache {
 
 	async load(): Promise<void> {
 		const raw = await this.#storage.read(this.#key);
-		this.#bases =
-			raw === undefined
-				? new Map()
-				: new Map(Object.entries(JSON.parse(raw) as Record<string, string>));
+		this.#bases = new Map();
+		if (raw !== undefined) {
+			// A write cut short leaves truncated JSON. Throwing here would fail every engine
+			// build until the file is removed by hand; a lost base only costs a merge.
+			try {
+				this.#bases = new Map(Object.entries(JSON.parse(raw) as Record<string, string>));
+			} catch {
+				console.warn(`[obsidian-sync] ${this.#key} is unreadable; starting without merge bases`);
+			}
+		}
 		this.#loaded = true;
 	}
 
